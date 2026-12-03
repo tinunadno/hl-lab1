@@ -77,6 +77,16 @@ class ServiceCatalogApiTest {
     }
 
     @Test
+    void createSetsLocationHeader() {
+        web.post().uri("/api/v1/services")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("name", "location-" + System.nanoTime(), "pricePerMessage", "2.5000"))
+                .exchange()
+                .expectStatus().isCreated()
+                .expectHeader().valueMatches("Location", "/api/v1/services/[0-9a-f-]{36}");
+    }
+
+    @Test
     void duplicateNameConflicts() {
         String name = "dup-" + System.nanoTime();
         create(name);

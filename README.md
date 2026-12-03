@@ -29,7 +29,7 @@ flowchart LR
 
 | Модуль | Отвечает за | Стек |
 |--------|-------------|------|
-| `config-server` | раздаёт конфигурацию из отдельного git-репозитория `config-repo/` | Config Server, Git |
+| `config-server` | раздаёт текущие файлы из `config-repo/` | Config Server, native |
 | `eureka-server` | реестр сервисов | Eureka Server |
 | `api-gateway` | единая точка входа, общий Swagger, fallback | Spring Cloud Gateway |
 | `user-service` | `users`, `user_service_subscriptions`, `balance_operations` | WebFlux, **Reactor + R2DBC** |
@@ -42,8 +42,8 @@ flowchart LR
 | Требование | Где реализовано |
 |-----------|-----------------|
 | Регистрация в Eureka | `eureka-server`, клиент во всех сервисах |
-| Конфигурация из Config Server | отдельный репозиторий `config-repo/`, Git-бэкенд config-server, `spring.config.import` в клиентах |
-| Доступ через Spring Gateway | маршруты в `config-repo/api-gateway/api-gateway.yml` |
+| Конфигурация из Config Server | локальный каталог `config-repo/`, native-бэкенд config-server, `spring.config.import` в клиентах |
+| Доступ через Spring Gateway | маршруты в `config-repo/api-gateway/application-dev.yml` |
 | Feign Client | `dispatch-service/.../client`, `user-service/.../client` |
 | Circuit Breaker | Resilience4j: Feign-клиенты (`FeignCircuitBreakerConfig`) и маршруты gateway |
 | Reactor + R2DBC | `user-service` |
@@ -57,6 +57,10 @@ Spring Cloud, а это его штатная замена через Spring Clo
 ```bash
 docker compose up --build
 ```
+
+Compose активирует профиль `dev` для gateway и прикладных сервисов: Config Server
+читает их `application-dev.yml` из отдельных каталогов. При запуске сервиса
+вне Compose задайте `SPRING_PROFILES_ACTIVE=dev`.
 
 Первый запуск занимает несколько минут. Система готова, когда `docker compose ps`
 показывает `healthy` у всех сервисов. Нужно примерно 3 ГБ свободной памяти.
@@ -176,12 +180,15 @@ PORT=9000 python3 demo/receiver.py                       # на сервере
 SENDER_TARGET_URL=http://<IP>:9000/inbox docker compose up --build
 ```
 
+Если `demo/receiver.py` запущен на том же компьютере, используйте шлюз
+сети Compose: `SENDER_TARGET_URL=http://172.29.10.1:9000/inbox`.
+
 ## Структура
 
 ```
 ├── common/             # ошибки, поддержка Feign и Circuit Breaker
-├── config-repo/        # отдельный git-репозиторий: папка на сервис и общий application.yml
-├── config-server/      # читает config-repo по Git (file:// или CONFIG_REPO_URI)
+├── config-repo/        # application-dev.yml в папке сервиса и общий application.yml в корне
+├── config-server/      # читает текущие файлы config-repo напрямую
 ├── eureka-server/
 ├── api-gateway/
 ├── user-service/       # controller, service, domain, dto, client

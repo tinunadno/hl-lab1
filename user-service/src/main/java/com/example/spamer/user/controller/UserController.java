@@ -11,7 +11,8 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
@@ -34,10 +36,11 @@ public class UserController {
     private final UserService service;
 
     @PostMapping
-    public Mono<ResponseEntity<UserResponse>> create(@Valid @RequestBody CreateUserRequest req) {
-        return service.create(req).map(created -> ResponseEntity
-                .created(URI.create("/api/v1/users/" + created.id()))
-                .body(created));
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<UserResponse> create(@Valid @RequestBody CreateUserRequest req,
+                                     ServerHttpResponse response) {
+        return service.create(req).doOnNext(created -> response.getHeaders()
+                .setLocation(URI.create("/api/v1/users/" + created.id())));
     }
 
     @GetMapping("/{id}")
@@ -46,13 +49,15 @@ public class UserController {
     }
 
     @GetMapping
-    public Mono<ResponseEntity<List<UserResponse>>> list(
+    public Mono<List<UserResponse>> list(
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size,
+            ServerHttpResponse response) {
         return Mono.zip(service.list(page, size).collectList(), service.count())
-                .map(result -> ResponseEntity.ok()
-                        .header("X-Total-Count", String.valueOf(result.getT2()))
-                        .body(result.getT1()));
+                .map(result -> {
+                    response.getHeaders().set("X-Total-Count", String.valueOf(result.getT2()));
+                    return result.getT1();
+                });
     }
 
     @PutMapping("/{id}")
@@ -68,7 +73,8 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    public Mono<ResponseEntity<Void>> delete(@PathVariable UUID id) {
-        return service.delete(id).thenReturn(ResponseEntity.noContent().<Void>build());
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> delete(@PathVariable UUID id) {
+        return service.delete(id);
     }
 }

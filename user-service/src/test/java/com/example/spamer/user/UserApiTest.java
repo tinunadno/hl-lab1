@@ -58,6 +58,15 @@ class UserApiTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void createSetsLocationHeader() {
+        String name = "location" + System.nanoTime();
+        post("/api/v1/users", Map.of(
+                "username", name, "email", name + "@example.com", "role", "USER_FREE"))
+                .expectStatus().isCreated()
+                .expectHeader().valueMatches("Location", "/api/v1/users/[0-9a-f-]{36}");
+    }
+
+    @Test
     void duplicateUsernameConflicts() {
         String name = "dup" + System.nanoTime();
         post("/api/v1/users", Map.of(

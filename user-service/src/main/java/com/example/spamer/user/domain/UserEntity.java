@@ -1,5 +1,11 @@
 package com.example.spamer.user.domain;
 
+import com.example.spamer.user.validation.EnumNameLength;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -14,17 +20,27 @@ import org.springframework.data.relational.core.mapping.Table;
 public class UserEntity {
 
     @Id
+    @NotNull
     private UUID id;
 
+    @NotBlank
+    @Size(max = 64)
     private String username;
 
+    @NotBlank
+    @Email
+    @Size(max = 128)
     private String email;
 
-
+    @NotNull
+    @EnumNameLength(max = 32)
     private UserRole role;
 
+    @NotNull
+    @DecimalMin("0.0")
     private BigDecimal balance = BigDecimal.ZERO;
 
+    @NotNull
     private OffsetDateTime createdAt;
 
     private OffsetDateTime updatedAt;

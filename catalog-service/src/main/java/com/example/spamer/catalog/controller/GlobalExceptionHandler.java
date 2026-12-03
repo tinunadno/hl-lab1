@@ -9,10 +9,10 @@ import java.time.Instant;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.server.ServerWebInputException;
 
@@ -20,22 +20,26 @@ import org.springframework.web.server.ServerWebInputException;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(NotFoundException.class)
-    public ResponseEntity<ApiError> handleNotFound(NotFoundException ex, ServerHttpRequest req) {
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiError handleNotFound(NotFoundException ex, ServerHttpRequest req) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), req, null);
     }
 
     @ExceptionHandler(ConflictException.class)
-    public ResponseEntity<ApiError> handleConflict(ConflictException ex, ServerHttpRequest req) {
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleConflict(ConflictException ex, ServerHttpRequest req) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), req, null);
     }
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ApiError> handleBusiness(BusinessException ex, ServerHttpRequest req) {
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ApiError handleBusiness(BusinessException ex, ServerHttpRequest req) {
         return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), req, null);
     }
 
     @ExceptionHandler(WebExchangeBindException.class)
-    public ResponseEntity<ApiError> handleValidation(
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleValidation(
             WebExchangeBindException ex, ServerHttpRequest req) {
         List<ApiError.FieldError> details = ex.getBindingResult().getFieldErrors().stream()
                 .map(fe -> new ApiError.FieldError(fe.getField(), fe.getDefaultMessage()))
@@ -44,7 +48,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ApiError> handleConstraint(
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleConstraint(
             ConstraintViolationException ex, ServerHttpRequest req) {
         List<ApiError.FieldError> details = ex.getConstraintViolations().stream()
                 .map(v -> new ApiError.FieldError(v.getPropertyPath().toString(), v.getMessage()))
@@ -54,27 +59,29 @@ public class GlobalExceptionHandler {
 
 
     @ExceptionHandler(ServerWebInputException.class)
-    public ResponseEntity<ApiError> handleUnreadable(
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiError handleUnreadable(
             ServerWebInputException ex, ServerHttpRequest req) {
         return build(HttpStatus.BAD_REQUEST, "Malformed request", req, null);
     }
 
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ApiError> handleDataIntegrity(
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ApiError handleDataIntegrity(
             DataIntegrityViolationException ex, ServerHttpRequest req) {
         return build(HttpStatus.CONFLICT, "Constraint violation", req, null);
     }
 
-    private ResponseEntity<ApiError> build(
+    private ApiError build(
             HttpStatus status, String message, ServerHttpRequest req,
             List<ApiError.FieldError> details) {
-        return ResponseEntity.status(status).body(new ApiError(
+        return new ApiError(
                 Instant.now(),
                 status.value(),
                 status.getReasonPhrase(),
                 message,
                 req.getPath().value(),
-                details));
+                details);
     }
 }

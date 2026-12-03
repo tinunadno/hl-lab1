@@ -7,8 +7,12 @@ import com.example.spamer.user.domain.UserRepository;
 import com.example.spamer.user.dto.CreateUserRequest;
 import com.example.spamer.user.dto.PatchUserRequest;
 import com.example.spamer.user.dto.UserResponse;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -25,6 +29,7 @@ public class UserService {
 
     private final UserRepository repo;
     private final R2dbcEntityTemplate template;
+    private final Validator validator;
 
     @Transactional
     public Mono<UserResponse> create(CreateUserRequest req) {
@@ -36,6 +41,7 @@ public class UserService {
                     u.setCreatedAt(OffsetDateTime.now());
                     apply(u, req);
 
+                    validate(u);
                     return template.insert(u);
                 }))
                 .map(UserResponse::from);
@@ -105,7 +111,15 @@ public class UserService {
 
     private Mono<UserEntity> saveUpdated(UserEntity u) {
         u.setUpdatedAt(OffsetDateTime.now());
+        validate(u);
         return repo.save(u);
+    }
+
+    private void validate(UserEntity user) {
+        Set<ConstraintViolation<UserEntity>> violations = validator.validate(user);
+        if (!violations.isEmpty()) {
+            throw new ConstraintViolationException(violations);
+        }
     }
 
     private void apply(UserEntity u, CreateUserRequest req) {

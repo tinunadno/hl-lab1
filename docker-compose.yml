@@ -36,8 +36,9 @@ services:
       args:
         MODULE: config-server
     environment:
+      SPRING_PROFILES_ACTIVE: native
       EUREKA_URL: http://eureka-server:8761/eureka/
-      CONFIG_REPO_URI: file:///config-repo
+      CONFIG_REPO_PATH: /config-repo
     volumes:
       - ./config-repo:/config-repo:ro
     depends_on:
@@ -57,6 +58,7 @@ services:
       args:
         MODULE: user-service
     environment:
+      SPRING_PROFILES_ACTIVE: dev
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://eureka-server:8761/eureka/
       USER_DB_R2DBC_URL: r2dbc:postgresql://db:5432/spamer_users
@@ -85,6 +87,7 @@ services:
       args:
         MODULE: catalog-service
     environment:
+      SPRING_PROFILES_ACTIVE: dev
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://eureka-server:8761/eureka/
       CATALOG_DB_URL: jdbc:postgresql://db:5432/spamer_catalog
@@ -112,6 +115,7 @@ services:
       args:
         MODULE: dispatch-service
     environment:
+      SPRING_PROFILES_ACTIVE: dev
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://eureka-server:8761/eureka/
       DISPATCH_DB_URL: jdbc:postgresql://db:5432/spamer_dispatch
@@ -140,6 +144,7 @@ services:
       args:
         MODULE: api-gateway
     environment:
+      SPRING_PROFILES_ACTIVE: dev
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://eureka-server:8761/eureka/
     depends_on:

@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
 @EnableFeignClients
 @Import(FeignCircuitBreakerConfig.class)
 public class UserServiceApplication {
-
+doc
     public static void main(String[] args) {
         SpringApplication.run(UserServiceApplication.class, args);
     }
