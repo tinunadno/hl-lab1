@@ -18,6 +18,7 @@ import com.example.spamer.dispatch.client.UserClient;
 import com.example.spamer.dispatch.domain.SpamStatus;
 import com.example.spamer.dispatch.dto.SpamSendRequest;
 import com.example.spamer.dispatch.dto.SpamSendResponse;
+import com.example.spamer.user.api.BalanceResponse;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,7 +61,7 @@ class SpamSendServiceTest {
         catalogItem("2.00", true);
         when(logs.createQueued(any(), any())).thenReturn(logId);
         when(users.debit(eq(userId), any()))
-                .thenReturn(new UserClient.BalanceDto(new BigDecimal("96.00")));
+                .thenReturn(new BalanceResponse(new BigDecimal("96.00")));
         when(sender.send(any(), any(), anyInt()))
                 .thenReturn(new MessageSender.SendResult(200, true, "{}", 3));
 
@@ -80,7 +81,7 @@ class SpamSendServiceTest {
         catalogItem("2.00", true);
         when(logs.createQueued(any(), any())).thenReturn(logId);
         when(users.debit(eq(userId), any()))
-                .thenReturn(new UserClient.BalanceDto(new BigDecimal("98.00")));
+                .thenReturn(new BalanceResponse(new BigDecimal("98.00")));
         when(sender.send(any(), any(), anyInt()))
                 .thenReturn(new MessageSender.SendResult(503, false, "down", 1));
 

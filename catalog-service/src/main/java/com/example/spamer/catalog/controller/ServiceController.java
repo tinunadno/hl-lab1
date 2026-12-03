@@ -13,6 +13,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,10 +34,14 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class ServiceController {
 
+    /** Каталог читают все вошедшие, а меняют только супервайзер и оператор закупок. */
+    static final String CAN_EDIT = "hasAnyRole('SUPERVISOR', 'BUY_OPERATOR')";
+
     private final ServiceCatalogService service;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize(CAN_EDIT)
     public Mono<ServiceResponse> create(@Valid @RequestBody CreateServiceRequest req,
                                         ServerHttpResponse response) {
         return service.create(req).doOnNext(created -> response.getHeaders()
@@ -61,12 +66,14 @@ public class ServiceController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize(CAN_EDIT)
     public Mono<ServiceResponse> replace(
             @PathVariable UUID id, @Valid @RequestBody CreateServiceRequest req) {
         return service.replace(id, req);
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize(CAN_EDIT)
     public Mono<ServiceResponse> patch(
             @PathVariable UUID id, @Valid @RequestBody PatchServiceRequest req) {
         return service.patch(id, req);
@@ -74,6 +81,7 @@ public class ServiceController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(CAN_EDIT)
     public Mono<Void> delete(@PathVariable UUID id) {
         return service.delete(id);
     }

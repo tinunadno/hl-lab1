@@ -1,8 +1,8 @@
 package com.example.spamer.user.controller;
 
-import com.example.spamer.user.dto.BalanceResponse;
-import com.example.spamer.user.dto.DebitRequest;
-import com.example.spamer.user.dto.RefundRequest;
+import com.example.spamer.user.api.BalanceResponse;
+import com.example.spamer.user.api.DebitRequest;
+import com.example.spamer.user.api.RefundRequest;
 import com.example.spamer.user.service.BalanceService;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;

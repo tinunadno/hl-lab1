@@ -1,8 +1,8 @@
 package com.example.spamer.user.service;
 
 import com.example.spamer.common.error.ConflictException;
-import com.example.spamer.user.dto.SubscriptionRequest;
-import com.example.spamer.user.dto.SubscriptionResponse;
+import com.example.spamer.user.api.SubscriptionRequest;
+import com.example.spamer.user.api.SubscriptionResponse;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import lombok.RequiredArgsConstructor;

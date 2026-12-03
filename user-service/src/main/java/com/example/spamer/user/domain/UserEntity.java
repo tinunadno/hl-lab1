@@ -1,5 +1,6 @@
 package com.example.spamer.user.domain;
 
+import com.example.spamer.user.api.UserRole;
 import com.example.spamer.user.validation.EnumNameLength;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
@@ -35,6 +36,11 @@ public class UserEntity {
     @NotNull
     @EnumNameLength(max = 32)
     private UserRole role;
+
+    /** BCrypt-хэш. Наружу не отдаётся: {@code UserResponse} это поле не содержит. */
+    @NotBlank
+    @Size(max = 100)
+    private String passwordHash;
 
     @NotNull
     @DecimalMin("0.0")

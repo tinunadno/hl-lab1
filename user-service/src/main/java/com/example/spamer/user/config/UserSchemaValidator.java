@@ -19,7 +19,8 @@ import org.springframework.stereotype.Component;
 public class UserSchemaValidator implements ApplicationRunner {
 
     private static final Map<String, Set<String>> REQUIRED_COLUMNS = Map.of(
-            "users", Set.of("id", "username", "email", "role", "balance", "created_at", "updated_at"),
+            "users", Set.of("id", "username", "email", "role", "balance", "password_hash",
+                    "created_at", "updated_at"),
             "user_service_subscriptions", Set.of("user_id", "service_id", "subscribed_at", "discount_percent"),
             "balance_operations", Set.of("id", "user_id", "amount", "status", "created_at"));
 

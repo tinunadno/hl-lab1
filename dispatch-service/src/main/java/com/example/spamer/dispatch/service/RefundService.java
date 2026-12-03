@@ -3,6 +3,7 @@ package com.example.spamer.dispatch.service;
 import com.example.spamer.common.error.NotFoundException;
 import com.example.spamer.dispatch.client.UserClient;
 import com.example.spamer.dispatch.service.SpamLogService.PendingRefund;
+import com.example.spamer.user.api.RefundRequest;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +22,7 @@ public class RefundService {
 
     public void attempt(PendingRefund refund) {
         try {
-            users.refund(refund.userId(), new UserClient.RefundDto(refund.operationId()));
+            users.refund(refund.userId(), new RefundRequest(refund.operationId()));
             logs.clearRefundPending(refund.spamLogId());
         } catch (NotFoundException e) {
 

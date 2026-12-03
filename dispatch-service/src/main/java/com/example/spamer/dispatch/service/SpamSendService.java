@@ -8,6 +8,7 @@ import com.example.spamer.dispatch.domain.SpamStatus;
 import com.example.spamer.dispatch.dto.SpamSendRequest;
 import com.example.spamer.dispatch.dto.SpamSendResponse;
 import com.example.spamer.dispatch.service.SpamLogService.PendingRefund;
+import com.example.spamer.user.api.DebitRequest;
 import java.math.BigDecimal;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -65,7 +66,7 @@ public class SpamSendService {
 
     private BigDecimal debit(UUID userId, BigDecimal cost, PendingRefund refund) {
         try {
-            return users.debit(userId, new UserClient.DebitDto(refund.operationId(), cost))
+            return users.debit(userId, new DebitRequest(refund.operationId(), cost))
                     .balance();
         } catch (DependencyUnavailableException e) {
 

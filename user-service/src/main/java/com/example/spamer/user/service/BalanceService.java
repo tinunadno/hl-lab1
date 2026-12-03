@@ -2,7 +2,7 @@ package com.example.spamer.user.service;
 
 import com.example.spamer.common.error.BusinessException;
 import com.example.spamer.common.error.ConflictException;
-import com.example.spamer.user.dto.BalanceResponse;
+import com.example.spamer.user.api.BalanceResponse;
 import java.math.BigDecimal;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;

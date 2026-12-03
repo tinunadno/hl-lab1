@@ -1,9 +1,11 @@
 package com.example.spamer.user.controller;
 
-import com.example.spamer.user.dto.CreateUserRequest;
-import com.example.spamer.user.dto.PatchUserRequest;
-import com.example.spamer.user.dto.UserResponse;
+import com.example.spamer.common.security.CurrentUser;
+import com.example.spamer.user.api.CreateUserRequest;
+import com.example.spamer.user.api.PatchUserRequest;
+import com.example.spamer.user.api.UserResponse;
 import com.example.spamer.user.service.UserService;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -13,6 +15,9 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,24 +40,34 @@ public class UserController {
 
     private final UserService service;
 
+    /** Пользователей создают только супервайзеры. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('SUPERVISOR')")
     public Mono<UserResponse> create(@Valid @RequestBody CreateUserRequest req,
-                                     ServerHttpResponse response) {
+                                     @Parameter(hidden = true) ServerHttpResponse response) {
         return service.create(req).doOnNext(created -> response.getHeaders()
                 .setLocation(URI.create("/api/v1/users/" + created.id())));
     }
 
+    @GetMapping("/me")
+    public Mono<UserResponse> me(@Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
+        return service.me(CurrentUser.from(jwt));
+    }
+
+    /** Супервайзер и другие сервисы видят любого пользователя, остальные только себя. */
     @GetMapping("/{id}")
-    public Mono<UserResponse> get(@PathVariable UUID id) {
-        return service.get(id);
+    public Mono<UserResponse> get(
+            @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
+        return service.get(id, CurrentUser.from(jwt));
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('SUPERVISOR')")
     public Mono<List<UserResponse>> list(
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size,
-            ServerHttpResponse response) {
+            @Parameter(hidden = true) ServerHttpResponse response) {
         return Mono.zip(service.list(page, size).collectList(), service.count())
                 .map(result -> {
                     response.getHeaders().set("X-Total-Count", String.valueOf(result.getT2()));
@@ -61,20 +76,25 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('SUPERVISOR')")
     public Mono<UserResponse> replace(
             @PathVariable UUID id, @Valid @RequestBody CreateUserRequest req) {
         return service.replace(id, req);
     }
 
+    /** Супервайзер меняет что угодно, владелец профиля только email и пароль. */
     @PatchMapping("/{id}")
     public Mono<UserResponse> patch(
-            @PathVariable UUID id, @Valid @RequestBody PatchUserRequest req) {
-        return service.patch(id, req);
+            @PathVariable UUID id, @Valid @RequestBody PatchUserRequest req,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
+        return service.patch(id, req, CurrentUser.from(jwt));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public Mono<Void> delete(@PathVariable UUID id) {
-        return service.delete(id);
+    @PreAuthorize("hasRole('SUPERVISOR')")
+    public Mono<Void> delete(
+            @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
+        return service.delete(id, CurrentUser.from(jwt));
     }
 }

@@ -1,4 +1,4 @@
-package com.example.spamer.user.dto;
+package com.example.spamer.user.api;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;

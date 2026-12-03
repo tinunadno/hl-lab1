@@ -2,9 +2,10 @@ package com.example.spamer.user;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.example.spamer.user.domain.UserRole;
-import com.example.spamer.user.dto.CreateUserRequest;
-import com.example.spamer.user.dto.PatchUserRequest;
+import com.example.spamer.common.security.CurrentUser;
+import com.example.spamer.user.api.CreateUserRequest;
+import com.example.spamer.user.api.PatchUserRequest;
+import com.example.spamer.user.api.UserRole;
 import com.example.spamer.user.service.UserService;
 import jakarta.validation.ConstraintViolationException;
 import java.math.BigDecimal;
@@ -20,7 +21,7 @@ class UserEntityValidationTest extends AbstractIntegrationTest {
     @Test
     void createRejectsInvalidEntityBeforeInsert() {
         assertThatThrownBy(() -> users.create(new CreateUserRequest(
-                " ", "invalid-email", UserRole.USER_FREE, BigDecimal.ZERO)).block())
+                " ", "invalid-email", UserRole.USER_FREE, BigDecimal.ZERO, PASSWORD)).block())
                 .isInstanceOf(ConstraintViolationException.class);
     }
 
@@ -28,8 +29,10 @@ class UserEntityValidationTest extends AbstractIntegrationTest {
     void patchRejectsInvalidEntityBeforeUpdate() {
         UUID id = UUID.fromString(createUser("USER_FREE", "0"));
 
+        CurrentUser supervisor = new CurrentUser(UUID.randomUUID(), "boss", "SUPERVISOR");
+
         assertThatThrownBy(() -> users.patch(id, new PatchUserRequest(
-                null, "another-invalid-email", null, null)).block())
+                null, "another-invalid-email", null, null, null), supervisor).block())
                 .isInstanceOf(ConstraintViolationException.class);
     }
 }
