@@ -51,6 +51,7 @@ import org.testcontainers.containers.MinIOContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
 
 /** Весь путь: HTTP → MinIO + PostgreSQL → уведомление в Kafka. */
 @SpringBootTest
@@ -64,7 +65,11 @@ class FileApiTest {
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
 
     @Container
-    static final MinIOContainer MINIO = new MinIOContainer("minio/minio:RELEASE.2024-10-13T13-34-11Z");
+    // minio/minio снят с Docker Hub; Silo — S3-совместимый форк, Testcontainers 1.21.4
+    // принимает его только как substitute для minio/minio.
+    static final MinIOContainer MINIO = new MinIOContainer(
+            DockerImageName.parse("pgsty/silo:RELEASE.2026-12-16T00-00-00Z")
+                    .asCompatibleSubstituteFor("minio/minio"));
 
     @DynamicPropertySource
     static void minio(DynamicPropertyRegistry registry) {

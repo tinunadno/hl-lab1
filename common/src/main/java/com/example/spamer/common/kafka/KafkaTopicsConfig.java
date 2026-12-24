@@ -2,6 +2,7 @@ package com.example.spamer.common.kafka;
 
 import com.example.spamer.events.Topics;
 import java.util.Collection;
+import java.util.List;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.config.TopicConfig;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -20,16 +21,7 @@ public class KafkaTopicsConfig {
 
     @Bean
     public KafkaAdmin.NewTopics spamerTopics(SpamerKafkaProperties props) {
-        return new KafkaAdmin.NewTopics(
-                // compacted: хранится последняя версия каждого сервиса, а не вся история
-                topic(Topics.CATALOG_SERVICES, props)
-                        .config(TopicConfig.CLEANUP_POLICY_CONFIG, TopicConfig.CLEANUP_POLICY_COMPACT)
-                        .build(),
-                topic(Topics.BILLING_REFUNDS, props).build(),
-                topic(Topics.NOTIFICATIONS_USERS, props).build(),
-                topic(Topics.NOTIFICATIONS_BILLING, props).build(),
-                topic(Topics.NOTIFICATIONS_DISPATCH, props).build(),
-                topic(Topics.NOTIFICATIONS_FILES, props).build());
+        return new KafkaAdmin.NewTopics(all(props).toArray(NewTopic[]::new));
     }
 
     static TopicBuilder topic(String name, SpamerKafkaProperties props) {
@@ -42,6 +34,15 @@ public class KafkaTopicsConfig {
 
     /** Нужен только для тестов: собрать список без Spring-контекста. */
     static Collection<NewTopic> all(SpamerKafkaProperties props) {
-        return new KafkaTopicsConfig().spamerTopics(props).getNewTopics();
+        return List.of(
+                // compacted: хранится последняя версия каждого сервиса, а не вся история
+                topic(Topics.CATALOG_SERVICES, props)
+                        .config(TopicConfig.CLEANUP_POLICY_CONFIG, TopicConfig.CLEANUP_POLICY_COMPACT)
+                        .build(),
+                topic(Topics.BILLING_REFUNDS, props).build(),
+                topic(Topics.NOTIFICATIONS_USERS, props).build(),
+                topic(Topics.NOTIFICATIONS_BILLING, props).build(),
+                topic(Topics.NOTIFICATIONS_DISPATCH, props).build(),
+                topic(Topics.NOTIFICATIONS_FILES, props).build());
     }
 }
