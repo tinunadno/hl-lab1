@@ -4,6 +4,19 @@ spring:
   config:
     import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
 
+  # Kafka: читает catalog.services, пишет billing.refunds и notifications.dispatch
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+    consumer:
+      group-id: ${spring.application.name}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+
 spamer:
   security:
     jwt:
@@ -11,3 +24,6 @@ spamer:
       secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
       issuer: ${JWT_ISSUER:spamer}
       access-token-ttl: ${JWT_TTL:1h}
+  kafka:
+    replicas: ${KAFKA_REPLICATION_FACTOR:3}
+    min-insync-replicas: ${KAFKA_MIN_INSYNC_REPLICAS:2}

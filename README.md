@@ -1,4 +1,4 @@
-# Spamer Microservices — Лабораторные работы №2 и №3
+# Spamer Microservices — Лабораторные работы №2, №3 и №4
 
 Монолит из лабораторной №1 разделён на микросервисы на Spring Cloud. Это
 **учебный проект**: CRUD, биллинг и реальная HTTP-отправка на **свой тестовый
@@ -154,6 +154,84 @@ curl -X POST localhost:8080/api/v1/users -H "Authorization: Bearer $TOKEN" -H 'C
 пользователи получают заглушку вместо хэша и войти не могут, пока супервайзер не задаст им
 пароль через `PATCH /users/{id}` `{"password": "..."}`.
 
+## Лабораторная №4: Kafka, уведомления, файлы, Clean Architecture
+
+### Выполнение требований
+
+| Требование | Реализация |
+|------------|------------|
+| Межсервисное взаимодействие через брокер, где возможно | Feign-вызовы каталога убраны: `catalog-service` публикует изменения в compacted-топик `catalog.services` (transactional outbox), `user-service` и `dispatch-service` держат локальные реплики цен. Возврат денег — асинхронная команда `billing.refunds` (dispatch → user), идемпотентная по `operationId`. Синхронным остался только `debit`: клиенту нужен ответ «списано/недостаточно средств» до отправки |
+| Уведомления через Kafka | Новый `notification-service` подписан по шаблону `notifications\..*` на 4 топика: `notifications.users`, `.billing`, `.dispatch`, `.files`. API: `GET /api/v1/notifications`, `GET /unread-count`, `POST /{id}/read` |
+| Минимум 3 брокера, несколько топиков, репликация | `kafka-1..3` в режиме KRaft, у всех 6 топиков `replication.factor=3`, `min.insync.replicas=2`; продюсеры `acks=all` + идемпотентность. Один брокер можно остановить — запись и чтение продолжаются. Топики создаются кодом (`KafkaTopicsConfig`), автосоздание в брокерах выключено |
+| Микросервис для загрузки и получения файлов | `file-service`: содержимое в MinIO (S3), метаданные и SHA-256 в PostgreSQL. `POST /api/v1/files` (multipart), `GET /files`, `GET /files/{id}`, `GET /files/{id}/content`, `DELETE /files/{id}`. Доступ — владелец или супервайзер, события `FILE_UPLOADED`/`FILE_DELETED` |
+| Clean Architecture во всех сервисах | Пакеты `domain` → `application` (use cases, порты `port/in`, `port/out`) → `adapter` (`in/web`, `in/messaging`, `out/persistence`, `out/messaging`, …) → `config`. Домен и сценарии — чистая Java без Spring/JPA/Kafka; сборка в `config/UseCaseConfig`. Правила проверяются тестом `ArchitectureTest` (ArchUnit) в каждом сервисе |
+
+### Топики
+
+| Топик | Кто пишет | Кто читает | Ключ | Назначение |
+|-------|-----------|------------|------|------------|
+| `catalog.services` (compact) | catalog-service (outbox) | user-service, dispatch-service | id сервиса | состояние каталога; tombstone-событие при удалении |
+| `billing.refunds` | dispatch-service | user-service | id пользователя | команда вернуть деньги за сорванную рассылку |
+| `notifications.users` | user-service | notification-service | id пользователя | создан пользователь, оформлена подписка |
+| `notifications.billing` | user-service | notification-service | id пользователя | деньги возвращены |
+| `notifications.dispatch` | dispatch-service | notification-service | id пользователя | рассылка выполнена / сорвалась |
+| `notifications.files` | file-service | notification-service | id пользователя | файл загружен / удалён |
+
+Ключ — id сущности, поэтому события одного пользователя или сервиса идут в один
+раздел и читаются по порядку. Повторная доставка безопасна: возврат
+дедуплицируется по `operationId`, уведомление — по `eventId`, реплика каталога —
+upsert по id.
+
+### Надёжность
+
+- **Outbox в catalog-service.** Изменение сервиса и запись в `outbox_events`
+  делаются одной транзакцией; `OutboxRelay` отправляет записи в Kafka и удаляет
+  их только после подтверждения `acks=all`. Если Kafka недоступна, события
+  копятся в таблице и уйдут позже.
+- **Возвраты в dispatch-service.** Флаг `refund_pending` снимается только после
+  того, как Kafka приняла команду; `RefundRetryScheduler` повторяет отправку.
+- **Обработка ошибок консьюмеров.** `DefaultErrorHandler`: 3 повтора с паузой 1 с;
+  испорченный JSON (`MalformedEventException`) пропускается сразу.
+- **Согласованность в конечном счёте.** Только что созданный сервис появляется в
+  репликах через доли секунды; до этого `/spam/send` и подписка отвечают 404.
+
+### Слои (на примере dispatch-service)
+
+```
+dispatch/
+├── domain/                  # SpamLog, Proxy, CatalogOffer — правила без фреймворков
+├── application/
+│   ├── port/in/             # SendSpamUseCase, ManageProxiesUseCase, …
+│   ├── port/out/            # SpamLogRepository, BalanceGateway, RefundRequester, NotificationSender, …
+│   ├── policy/              # DispatchAccessPolicy
+│   └── service/             # SpamSendService (сага), RefundService, …
+├── adapter/
+│   ├── in/web/              # контроллеры и DTO
+│   ├── in/messaging/        # CatalogEventsListener
+│   ├── in/scheduling/       # RefundRetryScheduler
+│   └── out/{persistence,client,messaging,sender}/
+└── config/                  # UseCaseConfig, security, OpenAPI
+```
+
+### Порты и интерфейсы
+
+| Адрес | Что это |
+|-------|---------|
+| `localhost:9092`, `:9093`, `:9094` | брокеры Kafka снаружи Compose |
+| http://localhost:8090 | Kafka UI: топики, реплики, ISR, сообщения |
+| http://localhost:9011 | консоль MinIO (`minioadmin` / `minioadmin`) |
+| `:8085`, `:8086` | notification-service, file-service (внутри сети; снаружи — через gateway `:8080`) |
+
+Маршруты `/api/v1/files/**` и `/api/v1/notifications/**` заданы в gateway кодом
+(`Lab4RouteConfig`) с circuit breaker, поэтому config-repo для них менять не
+нужно. Новые сервисы содержат полный `application.yml` и подключают Config
+Server как `optional:`. Чтобы их Swagger появился в общем списке gateway,
+добавьте их в `springdoc.swagger-ui.urls` в config-repo.
+
+После обновления с лабораторной №3 базы создаются заново (том `pgdata-lab4`),
+потому что скрипт `docker/postgres/init-databases.sql` выполняется только при
+первом запуске.
+
 ## Запуск
 
 ```bash
@@ -188,7 +266,9 @@ mvn verify                # нужен запущенный Docker (Testcontaine
 ```
 
 Порог покрытия JaCoCo — 70% по строкам в каждом доменном сервисе
-(`user-service`, `catalog-service`, `dispatch-service`). Общий отчёт по всем
+(`user-service`, `catalog-service`, `dispatch-service`, `notification-service`, `file-service`).
+Тесты Kafka используют встроенный брокер (`@EmbeddedKafka`), файлового сервиса —
+MinIO в Testcontainers. Общий отчёт по всем
 модулям: `target/site/jacoco/index.html`. Отчёт
 отдельного модуля: `<модуль>/target/site/jacoco/index.html`.
 
@@ -197,9 +277,11 @@ mvn verify                # нужен запущенный Docker (Testcontaine
 - Безопасность: `SecurityApiTest` (логин, BCrypt-хэш в базе, пароль не в ответах, 401/403,
   супервайзер при старте, служебный токен), проверки ролей в `DispatchApiTest` и
   `ServiceCatalogApiTest`, модульные `JwtSupportTest`, `DispatchAccessPolicyTest`.
-- `CatalogClientCircuitBreakerTest`: настоящая цепочка Feign → балансировщик → HTTP
-  → Circuit Breaker. Проверяет, что 404 не размыкает breaker, а после серии сбоев
-  вызовы к сервису прекращаются.
+- Kafka: `KafkaFlowTest` (user-service), `DispatchKafkaTest`, проверка outbox в
+  `ServiceCatalogApiTest`, `NotificationApiTest` (все 4 топика, дубликаты, битый JSON).
+- `ArchitectureTest` в каждом сервисе — правила слоёв Clean Architecture.
+- Circuit Breaker: `FeignCircuitBreakerConfigTest` (общая настройка Feign; ею защищён
+  синхронный `debit` из dispatch в user-service) и `GatewayCircuitBreakerConfigTest`.
 
 ## REST API
 
@@ -280,6 +362,7 @@ mvn verify                # нужен запущенный Docker (Testcontaine
 ./demo/demo.sh                # вход, создание пользователей супервайзером, отправка от имени клиента
 ./demo/roles.sh               # одно и то же действие под разными ролями: 200/201 или 403
 ./demo/circuit-breaker.sh     # остановка сервиса, 503 и восстановление
+./demo/lab4.sh                # топики и реплики, уведомления, загрузка файла
 ```
 
 Приёмник на своём сервере:
@@ -295,15 +378,18 @@ SENDER_TARGET_URL=http://<IP>:9000/inbox docker compose up --build
 ## Структура
 
 ```
-├── common/             # ошибки, Feign и Circuit Breaker, JWT (security/)
+├── events-api/         # имена топиков и события Kafka, общие для всех сервисов
+├── common/             # ошибки, Feign и Circuit Breaker, JWT (security/), Kafka (kafka/)
 ├── user-api/           # DTO user-service, общие с его клиентами
 ├── config-repo/        # application-dev.yml в папке сервиса и общий application.yml в корне
 ├── config-server/      # читает текущие файлы config-repo напрямую
 ├── eureka-server/
 ├── api-gateway/
-├── user-service/       # controller, service, domain, mapper, client
-├── catalog-service/    # controller, service, domain, dto, mapper
-├── dispatch-service/   # controller, service, domain, dto, mapper, client
+├── user-service/       # domain, application, adapter, config (Clean Architecture)
+├── catalog-service/    # то же + outbox
+├── dispatch-service/   # то же
+├── notification-service/  # уведомления из notifications.*
+├── file-service/       # файлы: MinIO + PostgreSQL
 ├── docker/postgres/    # создание баз при первом запуске
 └── demo/
 ```

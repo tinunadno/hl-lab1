@@ -1,0 +1,37 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-create-catalog-replica
+      author: lab
+      comment: >-
+        Локальная копия каталога (цены сервисов). Наполняется из compacted-топика
+        catalog.services, поэтому рассылка не ходит в catalog-service по сети.
+      changes:
+        - createTable:
+            tableName: catalog_services
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: price_per_message
+                  type: numeric(19, 4)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false

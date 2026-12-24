@@ -1,0 +1,62 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-files
+      author: lab
+      comment: >-
+        Метаданные файлов. Само содержимое хранится в MinIO под object_key.
+      changes:
+        - createTable:
+            tableName: files
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: owner_id
+                  type: uuid
+                  constraints:
+                    nullable: false
+              - column:
+                  name: original_name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content_type
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: size_bytes
+                  type: bigint
+                  constraints:
+                    nullable: false
+              - column:
+                  name: checksum
+                  type: varchar(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: object_key
+                  type: varchar(512)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: uploaded_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE files ADD CONSTRAINT chk_files_size_positive CHECK (size_bytes > 0)
+        - createIndex:
+            tableName: files
+            indexName: idx_files_owner_uploaded
+            columns:
+              - column:
+                  name: owner_id
+              - column:
+                  name: uploaded_at

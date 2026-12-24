@@ -5,7 +5,9 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,11 +23,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.spamer.common.error.BusinessException;
 import com.example.spamer.common.error.DependencyUnavailableException;
-import com.example.spamer.common.error.NotFoundException;
 import com.example.spamer.common.security.JwtTokenIssuer;
-import com.example.spamer.dispatch.client.CatalogClient;
-import com.example.spamer.dispatch.client.UserClient;
-import com.example.spamer.dispatch.service.RefundService;
+import com.example.spamer.dispatch.adapter.out.client.UserClient;
+import com.example.spamer.dispatch.application.port.in.RetryRefundsUseCase;
+import com.example.spamer.dispatch.application.port.in.SyncCatalogUseCase;
+import com.example.spamer.dispatch.application.port.in.SyncCatalogUseCase.CatalogSnapshot;
+import com.example.spamer.dispatch.application.port.out.RefundRequester;
 import com.example.spamer.user.api.BalanceResponse;
 import com.example.spamer.user.api.UserResponse;
 import com.example.spamer.user.api.UserRole;
@@ -47,6 +50,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -62,6 +66,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @Testcontainers
+@EmbeddedKafka(partitions = 1)
 class DispatchApiTest {
 
     @Container
@@ -98,14 +103,17 @@ class DispatchApiTest {
 
     @Autowired WebApplicationContext context;
     @Autowired ObjectMapper json;
-    @Autowired RefundService refunds;
+    @Autowired RetryRefundsUseCase refunds;
+    @Autowired SyncCatalogUseCase catalogSync;
     @Autowired JwtTokenIssuer tokens;
 
     /** Все запросы по умолчанию идут с токеном супервайзера; тесты ролей задают свой. */
     MockMvc mvc;
 
+    /** Синхронный путь в user-service (списание) — Feign-клиент. */
     @MockitoBean UserClient users;
-    @MockitoBean CatalogClient catalog;
+    /** Асинхронный путь (возврат через Kafka) — выходной порт; Kafka-адаптер проверяет DispatchKafkaTest. */
+    @MockitoBean RefundRequester refundRequester;
 
     UUID userId = UUID.randomUUID();
     UUID serviceId = UUID.randomUUID();
@@ -144,9 +152,13 @@ class DispatchApiTest {
                 "messageCount", count);
     }
 
+    /** Сервис в локальной копии каталога — так же его кладёт Kafka-консьюмер. */
     private void priced(String price) {
-        when(catalog.get(serviceId)).thenReturn(
-                new CatalogClient.ServiceDto(serviceId, "svc", new BigDecimal(price), true));
+        catalogSync.apply(new CatalogSnapshot(serviceId, "svc", new BigDecimal(price), true, false));
+    }
+
+    private static org.mockito.ArgumentMatcher<com.example.spamer.dispatch.domain.PendingRefund> forUser(UUID id) {
+        return refund -> refund != null && id.equals(refund.userId());
     }
 
     private String createLog(String contact) throws Exception {
@@ -203,7 +215,7 @@ class DispatchApiTest {
 
         send(sendBody(1), 422);
 
-        verify(users).refund(eq(userId), any());
+        verify(refundRequester).requestRefund(argThat(forUser(userId)), any());
     }
 
     @Test
@@ -215,39 +227,41 @@ class DispatchApiTest {
         send(sendBody(1), 422);
 
         assertThat(HITS.get()).isEqualTo(before);
-        verify(users, never()).refund(any(), any());
+        verify(refundRequester, never()).requestRefund(argThat(forUser(userId)), any());
     }
 
     @Test
-    void refundIsRetriedAfterUserServiceRecovers() throws Exception {
+    void refundIsRetriedUntilKafkaAcceptsIt() throws Exception {
         priced("1.0000");
         when(users.debit(eq(userId), any())).thenThrow(
                 new DependencyUnavailableException("user-service", new RuntimeException()));
-        when(users.refund(eq(userId), any())).thenThrow(
-                new DependencyUnavailableException("user-service", new RuntimeException()));
+        doThrow(new IllegalStateException("kafka down"))
+                .when(refundRequester).requestRefund(any(), any());
 
         send(sendBody(1), 503);
 
-
-        org.mockito.Mockito.reset(users);
+        org.mockito.Mockito.reset(refundRequester);
         refunds.retryPending();
-        verify(users).refund(eq(userId), any());
+        verify(refundRequester).requestRefund(argThat(forUser(userId)), any());
 
-        org.mockito.Mockito.clearInvocations(users);
+        org.mockito.Mockito.clearInvocations(refundRequester);
         refunds.retryPending();
-        verify(users, never()).refund(eq(userId), any());
+        verify(refundRequester, never()).requestRefund(argThat(forUser(userId)), any());
     }
 
     @Test
-    void unavailableCatalogGives503() throws Exception {
-        when(catalog.get(serviceId)).thenThrow(
-                new DependencyUnavailableException("catalog-service", new RuntimeException()));
+    void unknownOrInactiveServiceIsRejectedWithoutDebit() throws Exception {
+        send(sendBody(1), 404);
 
-        send(sendBody(1), 503);
+        catalogSync.apply(new CatalogSnapshot(serviceId, "old", BigDecimal.ONE, false, false));
+        send(sendBody(1), 422);
+
+        verify(users, never()).debit(any(), any());
     }
 
     @Test
     void proxyCrudLifecycle() throws Exception {
+        priced("1.0000");
         MvcResult created = mvc.perform(post("/api/v1/proxy")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
@@ -290,8 +304,6 @@ class DispatchApiTest {
 
     @Test
     void proxyWithUnknownProviderRejected() throws Exception {
-        when(catalog.get(serviceId)).thenThrow(NotFoundException.of("Service", serviceId));
-
         mvc.perform(post("/api/v1/proxy")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
@@ -414,7 +426,7 @@ class DispatchApiTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(ownSendBody(11))))
                 .andExpect(status().isForbidden());
-        verify(catalog, never()).get(any());
+        verify(users, never()).debit(any(), any());
 
         receiverStatus = 200;
         priced("1.0000");

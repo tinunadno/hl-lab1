@@ -22,7 +22,8 @@ public class UserSchemaValidator implements ApplicationRunner {
             "users", Set.of("id", "username", "email", "role", "balance", "password_hash",
                     "created_at", "updated_at"),
             "user_service_subscriptions", Set.of("user_id", "service_id", "subscribed_at", "discount_percent"),
-            "balance_operations", Set.of("id", "user_id", "amount", "status", "created_at"));
+            "balance_operations", Set.of("id", "user_id", "amount", "status", "created_at"),
+            "catalog_services", Set.of("id", "name", "active", "updated_at"));
 
     private final SpringLiquibase liquibase;
 

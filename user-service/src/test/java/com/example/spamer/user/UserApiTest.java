@@ -1,21 +1,13 @@
 package com.example.spamer.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
-import com.example.spamer.common.error.NotFoundException;
-import com.example.spamer.user.client.CatalogClient;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 class UserApiTest extends AbstractIntegrationTest {
-
-    @MockitoBean
-    CatalogClient catalog;
 
     @Test
     void crudLifecycle() {
@@ -164,9 +156,7 @@ class UserApiTest extends AbstractIntegrationTest {
 
     @Test
     void subscribePromotesFreeUserAndRejectsDuplicate() {
-        UUID serviceId = UUID.randomUUID();
-        when(catalog.get(serviceId))
-                .thenReturn(new CatalogClient.CatalogServiceDto(serviceId, "bulk", true));
+        UUID serviceId = catalogService("bulk-" + System.nanoTime(), true);
         String id = createUser("USER_FREE", "0");
 
         post("/api/v1/subscriptions", Map.of(
@@ -183,9 +173,7 @@ class UserApiTest extends AbstractIntegrationTest {
 
     @Test
     void supervisorKeepsRoleWhenSubscribing() {
-        UUID serviceId = UUID.randomUUID();
-        when(catalog.get(serviceId))
-                .thenReturn(new CatalogClient.CatalogServiceDto(serviceId, "bulk", true));
+        UUID serviceId = catalogService("bulk-" + System.nanoTime(), true);
         String id = createUser("SUPERVISOR", "0");
 
         post("/api/v1/subscriptions", Map.of("userId", id, "serviceId", serviceId))
@@ -197,7 +185,6 @@ class UserApiTest extends AbstractIntegrationTest {
 
     @Test
     void subscribingToMissingServiceGives404() {
-        when(catalog.get(any())).thenThrow(new NotFoundException("Service not found"));
         String id = createUser("USER_FREE", "0");
 
         post("/api/v1/subscriptions", Map.of("userId", id, "serviceId", UUID.randomUUID()))

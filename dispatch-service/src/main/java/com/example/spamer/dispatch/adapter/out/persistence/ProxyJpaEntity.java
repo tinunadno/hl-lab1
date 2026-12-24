@@ -1,0 +1,42 @@
+package com.example.spamer.dispatch.adapter.out.persistence;
+
+import com.example.spamer.dispatch.domain.ProxyProtocol;
+import com.example.spamer.dispatch.domain.ProxyStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.util.UUID;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+@Entity
+@Table(name = "proxy")
+public class ProxyJpaEntity {
+
+    @Id
+    private UUID id;
+
+    @Column(nullable = false, length = 128)
+    private String host;
+
+    @Column(nullable = false)
+    private int port;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private ProxyProtocol protocol;
+
+    @Column(length = 64)
+    private String country;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private ProxyStatus status;
+
+    private UUID providerId;
+}

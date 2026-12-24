@@ -1,6 +1,8 @@
 package com.example.spamer.user;
 
 import com.example.spamer.common.security.JwtTokenIssuer;
+import com.example.spamer.user.application.port.in.SyncCatalogUseCase;
+import com.example.spamer.user.application.port.in.SyncCatalogUseCase.CatalogSnapshot;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +11,7 @@ import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWeb
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -16,6 +19,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 
 @SpringBootTest
 @AutoConfigureWebTestClient
+@EmbeddedKafka(partitions = 1)
 public abstract class AbstractIntegrationTest {
 
     protected static final String PASSWORD = "secret-password-1";
@@ -43,6 +47,9 @@ public abstract class AbstractIntegrationTest {
 
     @Autowired
     protected JwtTokenIssuer tokens;
+
+    @Autowired
+    protected SyncCatalogUseCase catalogSync;
 
     /** Клиент с токеном супервайзера: им выполняется подготовка данных. */
     protected WebTestClient web;
@@ -101,5 +108,15 @@ public abstract class AbstractIntegrationTest {
                 .expectBody(Map.class)
                 .returnResult().getResponseBody()
                 .get("id").toString();
+    }
+
+    /**
+     * Положить сервис в локальную копию каталога — так же, как это делает Kafka-консьюмер
+     * при получении события из {@code catalog.services}.
+     */
+    protected UUID catalogService(String name, boolean active) {
+        UUID id = UUID.randomUUID();
+        catalogSync.apply(new CatalogSnapshot(id, name, active, false)).block();
+        return id;
     }
 }

@@ -40,6 +40,8 @@ SVC_ID=$(curl -fsS -X POST "$BASE/services" -H "$J" -H "Authorization: Bearer $O
 curl -fsS -X POST "$BASE/proxy" -H "$J" -H "Authorization: Bearer $OP" \
   -d '{"host":"10.0.0.1","port":8080,"protocol":"HTTP","status":"ACTIVE"}' >/dev/null
 echo "сервис $SVC_ID, прокси добавлен"
+# цена доходит до dispatch-service через Kafka (catalog.services) — даём событию дойти
+sleep "${REPLICA_WAIT:-3}"
 
 say "клиент входит и отправляет $COUNT сообщ. со своего баланса (userId не передаёт)"
 USR=$(login "$CLIENT" "$PASS")

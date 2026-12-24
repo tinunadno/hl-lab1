@@ -1,0 +1,58 @@
+server:
+  port: ${SERVER_PORT:8085}
+
+spring:
+  application:
+    name: notification-service
+  config:
+    # в config-repo для нового сервиса может не быть файла — всё нужное задано ниже
+    import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:spamer_notifications}
+    username: ${DB_USERNAME:spamer}
+    password: ${DB_PASSWORD:spamer}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  # Kafka: одна подписка на все топики notifications.* (шаблон имени)
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+    consumer:
+      group-id: ${spring.application.name}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        # как быстро подписка по шаблону замечает новые топики
+        metadata.max.age.ms: 30000
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+spamer:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+      issuer: ${JWT_ISSUER:spamer}
+      access-token-ttl: ${JWT_TTL:1h}
+  kafka:
+    replicas: ${KAFKA_REPLICATION_FACTOR:3}
+    min-insync-replicas: ${KAFKA_MIN_INSYNC_REPLICAS:2}

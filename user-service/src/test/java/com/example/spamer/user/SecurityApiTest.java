@@ -1,21 +1,15 @@
 package com.example.spamer.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
 
-import com.example.spamer.user.client.CatalogClient;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 class SecurityApiTest extends AbstractIntegrationTest {
-
-    @MockitoBean
-    CatalogClient catalog;
 
     @Autowired
     DatabaseClient db;
@@ -179,9 +173,7 @@ class SecurityApiTest extends AbstractIntegrationTest {
 
     @Test
     void clientSubscribesOnlyThemselvesAndWithoutDiscount() {
-        UUID serviceId = UUID.randomUUID();
-        when(catalog.get(serviceId))
-                .thenReturn(new CatalogClient.CatalogServiceDto(serviceId, "bulk", true));
+        UUID serviceId = catalogService("bulk-" + System.nanoTime(), true);
         String me = createUser("USER_FREE", "0");
         String other = createUser("USER_FREE", "0");
         WebTestClient client = as(tokenFor(me, "USER_FREE"));

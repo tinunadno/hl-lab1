@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: notification-service
+  cloud:
+    config:
+      enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  kafka:
+    bootstrap-servers: ${spring.embedded.kafka.brokers}
+    producer:
+      acks: all
+      properties:
+        max.block.ms: 5000
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        metadata.max.age.ms: 1000
+
+eureka:
+  client:
+    enabled: false
+
+spamer:
+  security:
+    jwt:
+      secret: test-secret-for-integration-tests-0123456789
+      issuer: spamer
+  kafka:
+    partitions: 1
+    replicas: 1
+    min-insync-replicas: 1
+    send-timeout: 5s

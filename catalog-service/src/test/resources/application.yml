@@ -11,6 +11,10 @@ spring:
       ddl-auto: validate
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  kafka:
+    bootstrap-servers: ${spring.embedded.kafka.brokers}
+    producer:
+      acks: all
 
 eureka:
   client:
@@ -21,3 +25,9 @@ spamer:
     jwt:
       secret: test-secret-for-integration-tests-0123456789
       issuer: spamer
+  kafka:
+    partitions: 1
+    replicas: 1
+    min-insync-replicas: 1
+  outbox:
+    relay-delay-ms: 200

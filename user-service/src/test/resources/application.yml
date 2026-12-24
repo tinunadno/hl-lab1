@@ -6,11 +6,16 @@ spring:
   cloud:
     config:
       enabled: false
-    openfeign:
-      circuitbreaker:
-        enabled: true
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  kafka:
+    bootstrap-servers: ${spring.embedded.kafka.brokers}
+    producer:
+      acks: all
+    consumer:
+      group-id: user-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
 
 eureka:
   client:
@@ -24,3 +29,7 @@ spamer:
     bootstrap:
       username: root
       password: root-password-123
+  kafka:
+    partitions: 1
+    replicas: 1
+    min-insync-replicas: 1

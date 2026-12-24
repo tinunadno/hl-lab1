@@ -6,6 +6,14 @@ spring:
   main:
     web-application-type: reactive
 
+  # Kafka: три брокера, запись подтверждают все синхронные копии раздела
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+
 spamer:
   security:
     jwt:
@@ -13,3 +21,8 @@ spamer:
       secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
       issuer: ${JWT_ISSUER:spamer}
       access-token-ttl: ${JWT_TTL:1h}
+  kafka:
+    replicas: ${KAFKA_REPLICATION_FACTOR:3}
+    min-insync-replicas: ${KAFKA_MIN_INSYNC_REPLICAS:2}
+  outbox:
+    relay-delay-ms: ${OUTBOX_RELAY_DELAY_MS:1000}

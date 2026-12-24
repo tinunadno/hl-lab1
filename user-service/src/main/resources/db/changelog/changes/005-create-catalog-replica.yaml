@@ -1,0 +1,32 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-create-catalog-replica
+      author: lab
+      comment: >-
+        Локальная копия каталога сервисов. Наполняется из compacted-топика catalog.services,
+        поэтому подписка не делает сетевых вызовов в catalog-service.
+      changes:
+        - createTable:
+            tableName: catalog_services
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: boolean
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false

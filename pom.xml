@@ -16,9 +16,10 @@
     <version>2.0.0</version>
     <packaging>pom</packaging>
     <name>spamer-parent</name>
-    <description>Lab 2 - Spamer decomposed into Spring Cloud microservices</description>
+    <description>Spamer microservices: Spring Cloud, JWT, Kafka, Clean Architecture</description>
 
     <modules>
+        <module>events-api</module>
         <module>common</module>
         <module>user-api</module>
         <module>config-server</module>
@@ -27,6 +28,8 @@
         <module>user-service</module>
         <module>catalog-service</module>
         <module>dispatch-service</module>
+        <module>notification-service</module>
+        <module>file-service</module>
         <module>coverage-report</module>
     </modules>
 
@@ -36,6 +39,8 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <springdoc.version>2.8.9</springdoc.version>
         <testcontainers.version>1.21.4</testcontainers.version>
+        <archunit.version>1.3.0</archunit.version>
+        <minio.version>8.5.17</minio.version>
         <jacoco.min.coverage>0.70</jacoco.min.coverage>
     </properties>
 
@@ -64,6 +69,21 @@
                 <groupId>com.example</groupId>
                 <artifactId>user-api</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.example</groupId>
+                <artifactId>events-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>${minio.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
