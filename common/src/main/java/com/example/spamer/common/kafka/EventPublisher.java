@@ -7,14 +7,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.springframework.kafka.core.KafkaTemplate;
 
-/**
- * Отправка событий в Kafka. Адаптеры сервисов реализуют свои порты через этот класс.
- *
- * <p>{@link #publish} ждёт подтверждения брокера ({@code acks=all}): им пользуются там, где
- * потеря сообщения недопустима и вызывающий код должен знать, что запись удалась (outbox,
- * команды возврата). {@link #publishAsync} не ждёт: так уходят уведомления, которые не должны
- * тормозить и ронять основную операцию.
- */
 public class EventPublisher {
 
     private final KafkaTemplate<String, String> kafka;

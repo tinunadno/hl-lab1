@@ -12,10 +12,6 @@ import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
 
-/**
- * Подключается сервисами, которые работают с Kafka: топики, кодек, отправитель и обработчик
- * ошибок консьюмеров.
- */
 @Configuration
 @Import(KafkaTopicsConfig.class)
 public class KafkaSupportConfig {

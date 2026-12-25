@@ -3,10 +3,6 @@ package com.example.spamer.common.kafka;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/**
- * Перевод событий в JSON и обратно. В Kafka лежит обычный JSON без служебных заголовков с
- * именем Java-класса, поэтому продюсер и консьюмер связаны только форматом из {@code events-api}.
- */
 public class EventCodec {
 
     private final ObjectMapper json;

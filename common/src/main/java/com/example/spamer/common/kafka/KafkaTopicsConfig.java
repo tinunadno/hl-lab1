@@ -11,10 +11,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaAdmin;
 
-/**
- * Все топики системы с репликацией. {@code KafkaAdmin} создаёт недостающие при старте сервиса и
- * не трогает уже существующие, поэтому один и тот же список безопасно объявлен во всех сервисах.
- */
 @Configuration
 @EnableConfigurationProperties(SpamerKafkaProperties.class)
 public class KafkaTopicsConfig {
